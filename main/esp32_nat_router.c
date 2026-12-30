@@ -300,7 +300,7 @@ static void bridge_sta_port_task(void *arg)
         }
         if (br_ctx.err == ERR_INPROGRESS) {
             if (!waiting_logged) {
-                ESP_LOGI(TAG, "STA bridge port: waiting for the bridge to start (Ethernet link-up)");
+                ESP_LOGI(TAG, "STA bridge port: waiting for the bridge netif to be initialised");
                 waiting_logged = true;
             }
             vTaskDelay(pdMS_TO_TICKS(250));
@@ -312,13 +312,35 @@ static void bridge_sta_port_task(void *arg)
     vTaskDelete(NULL);
 }
 
-/* In STA mode "connected" needs both the wired link and the upstream association */
+/* In STA mode the upstream WiFi association is what makes the bridge (and its management
+ * IP) reachable. The ESP-IDF bridge glue only raises the bridge netif when an *Ethernet*
+ * port connects (the STA port is not known to the glue), so without a cable the bridge
+ * netif stayed down. Raise/lower it ourselves while the STA is associated and the cable
+ * is unplugged. Runs on the event-loop task only (all callers are event handlers). */
+static bool br_sta_link_forced = false;
+
 static void update_connect_state(void)
 {
     if (!wifi_sta_mode) return;
-    ap_connect = eth_link_up && sta_assoc;
+    ap_connect = sta_assoc;
     if (ap_connect) xEventGroupSetBits(wifi_event_group, WIFI_CONNECTED_BIT);
     else            xEventGroupClearBits(wifi_event_group, WIFI_CONNECTED_BIT);
+
+    if (br_netif == NULL) return;
+    if (sta_assoc && !eth_link_up && !br_sta_link_forced) {
+        ESP_LOGI(TAG, "STA associated, no Ethernet link: bringing the bridge netif up");
+        br_sta_link_forced = true;
+        esp_netif_set_hostname(br_netif, hostname);   // bridgeif_init sets "lwip"
+        esp_netif_action_connected(br_netif, NULL, 0, NULL);
+        if (has_static_ip) {
+            mdns_responder_set_ip(esp_ip4addr_aton(static_ip));
+            syslog_notify_connected();
+        }
+    } else if (!sta_assoc && !eth_link_up && br_sta_link_forced) {
+        ESP_LOGI(TAG, "STA lost, no Ethernet link: taking the bridge netif down");
+        br_sta_link_forced = false;
+        esp_netif_action_disconnected(br_netif, NULL, 0, NULL);
+    }
 }
 
 /* Event handlers */
@@ -349,8 +371,16 @@ static void eth_event_handler(void* arg, esp_event_base_t event_base,
         } else if (event_id == ETHERNET_EVENT_DISCONNECTED) {
             ESP_LOGI(TAG, "Ethernet link down");
             eth_link_up = false;
-            ap_connect = false;
-            xEventGroupClearBits(wifi_event_group, WIFI_CONNECTED_BIT);
+            if (wifi_sta_mode) {
+                // The bridge glue has just taken the bridge netif down (the cable was its
+                // only port); if the STA is still associated update_connect_state() raises
+                // it again so the management IP stays reachable over WiFi.
+                br_sta_link_forced = false;
+                update_connect_state();
+            } else {
+                ap_connect = false;
+                xEventGroupClearBits(wifi_event_group, WIFI_CONNECTED_BIT);
+            }
         } else if (event_id == ETHERNET_EVENT_START) {
             ESP_LOGI(TAG, "Ethernet started");
         }
