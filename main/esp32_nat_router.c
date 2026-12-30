@@ -56,6 +56,7 @@
 #include <esp_http_server.h>
 
 #include "router_globals.h"
+#include "oled_display.h"
 #include "lwip/ip_addr.h"
 #include "esp_sntp.h"
 #include "pcap_capture.h"
@@ -983,6 +984,7 @@ void app_main(void)
     esp_console_register_help_command();
     register_system();
     register_router();
+    oled_display_init();   // SSD1306 status display (hostname / mode / management IP)
 
     const char* prompt = LOG_COLOR_I "bridge> " LOG_RESET_COLOR;
 

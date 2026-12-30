@@ -115,6 +115,44 @@ menu "Bridge Configuration"
 
 endmenu
 
+menu "OLED Display (SSD1306, I2C)"
+
+    config OLED_ENABLED
+        bool "Enable SSD1306 status display"
+        default y if IDF_TARGET_ESP32
+        default n
+        help
+            Shows host name, mode (AP/STA) and management IP on an SSD1306
+            I2C display. If no display answers at the configured address the
+            pins are released again, so leaving this on is harmless.
+            Can be changed at runtime with the 'oled' console command.
+
+    config OLED_SDA_GPIO
+        int "I2C SDA GPIO"
+        default 32
+        help
+            Default for WT32-ETH01: IO32 (free). Override at runtime with
+            'oled pins <sda> <scl>'.
+
+    config OLED_SCL_GPIO
+        int "I2C SCL GPIO"
+        default 33
+        help
+            Default for WT32-ETH01: IO33 (free).
+
+    config OLED_I2C_ADDR
+        hex "I2C address"
+        default 0x3C
+        help
+            0x3C for most SSD1306 modules, 0x3D if the address jumper is set.
+
+    config OLED_HEIGHT
+        int "Display height in pixels (64 or 32)"
+        default 64
+        range 32 64
+
+endmenu
+
 menu "Factory Default on Power Cycle"
     comment "This feature allows the device to reset to factory defaults if it is power-cycled a certain number of times within a time window."
 

@@ -134,6 +134,25 @@ STA MAC-NAT (STA MAC d8:bf:c0:99:1b:1c):
 
 Limitations: IPv4/ARP only (no IPv6), the built-in DHCP server and the AP are disabled in this mode, and WiFi throughput applies. Switch back with `set_wifi_mode ap`.
 
+## OLED Status Display (SSD1306)
+
+An optional 128x64 (or 128x32) SSD1306 I2C OLED shows three lines, refreshed once a second:
+
+1. Hostname
+2. `Mode: AP` or `Mode: STA`
+3. Management IP (`no IP yet` until one is assigned)
+
+**Wiring (WT32-ETH01 defaults):** VCC → 3V3, GND → GND, SDA → GPIO32, SCL → GPIO33.
+Defaults and I2C address (0x3C) are set under `menuconfig` → *OLED Display (SSD1306, I2C)*. If no display answers on the bus at boot, the pins are released and the feature stays idle.
+
+Console command (restart to apply):
+```
+oled status
+oled enable | disable
+oled pins <sda> <scl>
+oled addr <0x3c|0x3d>
+```
+
 ## Web Interface
 
 Access the web interface from any device connected to the WiFi AP or the Ethernet network. The default address is `http://<management-ip>` or if the client supports mDNS `http://esp32-bridge.local` (if you use the default hostname for the device).

@@ -181,6 +181,9 @@ Access at `http://<management-ip>` from any device on the bridged network.
 - Set via web interface or `set_router_password` command
 - Empty password disables protection
 
+## OLED Display
+`main/oled_display.c` drives an optional SSD1306 (I2C, `driver/i2c_master.h`): line 1 hostname, line 2 `Mode: AP|STA`, line 3 bridge IP. Defaults SDA=GPIO32, SCL=GPIO33, addr 0x3C (Kconfig); NVS keys `oled_en`, `oled_sda`, `oled_scl`, `oled_addr`; console command `oled`. Probes the bus at start and releases pins if no display.
+
 ## LED Status
 - Solid on: Ethernet link up (idle)
 - Solid off: Ethernet link down
